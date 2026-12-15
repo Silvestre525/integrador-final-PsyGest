@@ -1,0 +1,16 @@
+.git
+**/.venv
+**/venv
+**/__pycache__
+**/*.py[cod]
+**/.ruff_cache
+**/.pytest_cache
+**/*.log
+**/*.tmp
+**/*.swp
+**/*~
+**/.env
+**/.env.*
+**/secrets
+**/*.pem
+**/*.key

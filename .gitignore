@@ -1,0 +1,21 @@
+# Entornos virtuales y cachés de Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.ruff_cache/
+.pytest_cache/
+
+# Archivos locales y temporales
+*.log
+*.tmp
+*.swp
+*~
+
+# Configuración local y secretos
+.env
+.env.*
+!.env.example
+secrets/
+*.pem
+*.key
