@@ -3,6 +3,11 @@ services:
     build: .
     environment:
       DATABASE_URL: ${DATABASE_URL:?Configura DATABASE_URL en .env}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Configura JWT_SECRET_KEY en .env}
+      JWT_ALGORITHM: ${JWT_ALGORITHM:-HS256}
+      ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:-30}
+      LOGIN_REQUESTS_PER_MINUTE: ${LOGIN_REQUESTS_PER_MINUTE:-5}
+      REGISTRO_REQUESTS_PER_MINUTE: ${REGISTRO_REQUESTS_PER_MINUTE:-3}
     depends_on:
       db:
         condition: service_healthy

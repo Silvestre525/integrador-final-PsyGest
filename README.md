@@ -1,6 +1,6 @@
 # PsyGest — Proyecto integrador
 
-PsyGest es el proyecto integrador del Bootcamp de Backend con Python de Silicon Misiones. Ya cuenta con los modelos de datos y su migración inicial. La API solo expone `GET /` para comprobar el arranque; todavía no hay funcionalidades de negocio.
+PsyGest es el proyecto integrador del Bootcamp de Backend con Python de Silicon Misiones. Ya cuenta con los modelos de datos y su migración inicial. La API ofrece un endpoint de comprobación (`GET /`), registro, login, consulta del perfil y gestión administrativa de cuentas profesionales.
 
 Usamos Python 3.12, FastAPI, Uvicorn, Pydantic 2 y Pydantic Settings, SQLAlchemy 2.0 con Psycopg 3, PostgreSQL 17, Alembic, Ruff, Docker y Docker Compose. Las versiones de las dependencias directas de Python están fijadas en `requirements.txt`.
 
@@ -45,6 +45,8 @@ POSTGRES_PASSWORD='demo$clave@local'
 DATABASE_URL=postgresql+psycopg://psygest_demo:demo%24clave%40local@db:5432/psygest_demo
 ```
 
+Completá `JWT_SECRET_KEY` con una clave aleatoria propia antes de arrancar. Podés generarla con `python -c "import secrets; print(secrets.token_urlsafe(32))"` en cualquier equipo con Python, o ejecutar `docker run --rm python:3.12-slim python -c "import secrets; print(secrets.token_urlsafe(32))"` si solo tenés Docker. Guardá el resultado en `.env`. Si ya tenías un `.env` de la etapa anterior, agregá esta variable sin cambiar las credenciales de PostgreSQL.
+
 No subas `.env` a Git.
 
 ```bash
@@ -65,6 +67,68 @@ docker compose down
 ```
 
 `down` conserva el volumen `pgdata`. Cambiar las variables `POSTGRES_*` no actualiza las credenciales de una base ya inicializada.
+
+## Roles iniciales y creación del administrador
+
+Alembic inserta `profesional` y `administrador` en una migración de datos posterior a la inicial. Compose aplica ambas al arrancar; fuera de Docker, ejecutá `alembic upgrade head`. No se crean usuarios automáticamente. Si alguno de esos roles tiene usuarios asociados, PostgreSQL impide revertir la migración de datos sin borrar ni cambiar esos usuarios.
+
+Para crear una cuenta administradora activa, con Compose en marcha:
+
+```bash
+docker compose exec api python -m scripts.crear_admin
+```
+
+Con el entorno virtual activo, PostgreSQL configurado y las migraciones aplicadas, ejecutá `python -m scripts.crear_admin`. Como `createsuperuser` en Django, este comando pide el email y la contraseña (dos veces y sin mostrarla). No convierte en administrador a un usuario existente.
+
+- `scripts/crear_admin.py` lee la entrada y abre y cierra la sesión de base de datos.
+- `services/usuario.py` normaliza el email a minúsculas, verifica que no exista, busca el rol y controla el commit o rollback. Como en `transaction.atomic()` de Django, la escritura se confirma como una unidad. SQLAlchemy inicia la transacción al consultar, incluso desde una dependencia; el service que escribe cierra esa transacción al terminar, sin abrir una segunda.
+- `repositories/rol.py` y `repositories/usuario.py` consultan o agregan objetos mediante SQLAlchemy; no hacen commits ni toman decisiones de negocio.
+- `security.py` genera y verifica hashes con `bcrypt`. Rechaza contraseñas vacías o de más de 72 bytes en UTF-8, sin truncarlas. `email-validator`, que ya se instalaba con `fastapi[standard]`, se declara como dependencia directa porque el service lo usa para validar el formato sin consultas DNS.
+
+## Registro, login y permisos
+
+1. En [Swagger](http://localhost:8000/docs), probá `POST /registro` enviando solo `email` y `password`. Devuelve `201` con el rol `profesional` y `activo: false`. Un email duplicado devuelve `409`; no se pueden enviar `rol`, `activo`, `id` ni `password_hash`.
+2. Para probar el login, primero creá un administrador con el comando anterior. En Swagger, pulsá **Authorize**, ingresá su email en `username` y su contraseña en `password`. Swagger usa el formulario de `POST /login` y agrega `Authorization: Bearer …` al probar `GET /usuarios/me`. Las cuentas inactivas no pueden iniciar sesión hasta que un administrador las active.
+3. `GET /usuarios/me` devuelve `id`, `email`, `activo` y `rol`. Los tokens incorrectos, vencidos o de cuentas desactivadas se rechazan con `401`.
+
+El token contiene `sub` (ID del usuario) y `exp` (vencimiento). PyJWT verifica la firma y la expiración; el estado activo y el rol se consultan en PostgreSQL en cada solicitud autenticada. No hay refresh tokens.
+
+| Variable | Valor por defecto / uso |
+| --- | --- |
+| `JWT_SECRET_KEY` | Obligatoria, sin valor por defecto. Generá una clave aleatoria de al menos 32 caracteres; cambiarla invalida los tokens emitidos. |
+| `JWT_ALGORITHM` | `HS256`, el único algoritmo admitido en esta etapa. |
+| `ACCESS_TOKEN_EXPIRE_MINUTES` | `30` minutos. |
+| `LOGIN_REQUESTS_PER_MINUTE` | `5` por IP. |
+| `REGISTRO_REQUESTS_PER_MINUTE` | `3` por IP. |
+
+SlowAPI aplica los límites por IP y ruta, y devuelve `429` al excederlos. Los contadores viven en memoria: se reinician con el proceso, no se comparten entre réplicas y pueden agrupar a usuarios detrás del mismo proxy. FastAPI valida el cuerpo o formulario antes del decorador: las solicitudes rechazadas en esa validación no consumen cuota. Para el despliegue actual se usa un solo proceso; si se agrega un proxy, hay que configurar explícitamente de qué proxy se confía la IP de origen.
+
+### Dependencias compartidas para proteger rutas
+
+Importá desde `routers.dependencias`: `get_current_user(token, db) -> Usuario` admite cualquier usuario activo; `require_admin(cuenta) -> Usuario` y `require_professional(cuenta) -> Usuario` exigen el rol correspondiente. FastAPI resuelve los argumentos: si falta autenticación se devuelve `401`; si el usuario está autenticado pero no tiene el rol requerido se devuelve `403`.
+
+```python
+from typing import Annotated
+
+from fastapi import Depends
+
+from models.usuario import Usuario
+from routers.dependencias import require_professional
+
+# Usar como parámetro en el endpoint que necesite al profesional autenticado.
+ProfesionalActual = Annotated[Usuario, Depends(require_professional)]
+```
+
+Si la ruta también usa `Depends(get_db)`, reutiliza la sesión de la solicitud. Para una escritura, el service es quien confirma o revierte la operación; una dependencia de lectura no debe hacer commits.
+
+## Gestión administrativa de usuarios
+
+Desde Swagger, usá **Authorize** con una cuenta administradora activa. Las dos rutas devuelven solo `id`, `email`, `activo` y `rol`:
+
+- `GET /usuarios`: lista únicamente profesionales activos e inactivos. Usá `?activo=true` o `?activo=false` para filtrar.
+- `PATCH /usuarios/{usuario_id}/estado`: enviá `{"activo": true}` para activar o `{"activo": false}` para desactivar. Solo acepta ese campo y un booleano JSON. Si repetís el mismo estado, responde `200` sin volver a escribir. Devuelve `404` si el usuario no existe y `403` si se intenta modificar una cuenta administradora.
+
+Sin autenticación se devuelve `401`; un profesional autenticado recibe `403`. Desactivar una cuenta no elimina sus datos ni modifica sus registros asociados: impide iniciar sesión y rechaza sus JWT existentes mientras esté inactiva.
 
 ## Calidad de código
 
