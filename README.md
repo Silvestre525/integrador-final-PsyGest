@@ -1,6 +1,6 @@
 # PsyGest — Proyecto integrador
 
-Esta etapa prepara la estructura y la infraestructura del proyecto del Bootcamp de Backend con Python de Silicon Misiones. La API solo expone `GET /` para comprobar que está en marcha; todavía no hay DER, entidades ni funcionalidades de negocio.
+PsyGest es el proyecto integrador del Bootcamp de Backend con Python de Silicon Misiones. Ya cuenta con los modelos de datos y su migración inicial. La API solo expone `GET /` para comprobar el arranque; todavía no hay funcionalidades de negocio.
 
 Usamos Python 3.12, FastAPI, Uvicorn, Pydantic 2 y Pydantic Settings, SQLAlchemy 2.0 con Psycopg 3, PostgreSQL 17, Alembic, Ruff, Docker y Docker Compose. Las versiones de las dependencias directas de Python están fijadas en `requirements.txt`.
 
@@ -8,11 +8,11 @@ Usamos Python 3.12, FastAPI, Uvicorn, Pydantic 2 y Pydantic Settings, SQLAlchemy
 
 ```text
 routers/            Endpoints HTTP con APIRouter
-models/             Base declarativa y futuros modelos SQLAlchemy
+models/             Base declarativa y modelos SQLAlchemy
 schemas/            Esquemas de validación y respuesta con Pydantic
 services/           Reglas de negocio y coordinación de operaciones
 repositories/       Consultas y persistencia con SQLAlchemy
-alembic/versions/   Revisiones de la base de datos (aún no hay ninguna)
+alembic/versions/   Revisiones de la base de datos
 docs/               Documentación del proyecto
 main.py             Instancia FastAPI y futuro registro de routers
 config.py           Configuración desde el entorno o .env
@@ -81,7 +81,9 @@ python -m pip install -r requirements.txt
 ruff check .
 ```
 
-## Migraciones (cuando existan modelos)
+## Migraciones al cambiar los modelos
+
+La migración inicial se aplica automáticamente al levantar Compose. Las decisiones de tipos y nulabilidad están en [docs/modelos.md](docs/modelos.md). Para cambios futuros:
 
 1. Creá los modelos a partir de `models.Base` e importá sus módulos en `models/__init__.py` para que Alembic los encuentre.
 2. Con Compose en marcha, reconstruí la imagen con los modelos nuevos. Generá la revisión montando la carpeta `alembic/` para que el archivo quede en el repositorio:
@@ -100,7 +102,6 @@ ruff check .
    docker compose up -d --build
    ```
 
-No generes una revisión inicial vacía: en esta etapa no hay tablas del dominio que migrar.
 
 ## Criterios de aceptación de la entrega final
 
