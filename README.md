@@ -10,13 +10,16 @@ Usamos Python 3.12, FastAPI, Uvicorn, Pydantic 2 y Pydantic Settings, SQLAlchemy
 routers/            Endpoints HTTP con APIRouter
 models/             Base declarativa y futuros modelos SQLAlchemy
 schemas/            Esquemas de validación y respuesta con Pydantic
-crud/               Persistencia y lógica sencilla de negocio
+services/           Reglas de negocio y coordinación de operaciones
+repositories/       Consultas y persistencia con SQLAlchemy
 alembic/versions/   Revisiones de la base de datos (aún no hay ninguna)
 docs/               Documentación del proyecto
 main.py             Instancia FastAPI y futuro registro de routers
 config.py           Configuración desde el entorno o .env
 database.py         Engine y sesiones síncronas de SQLAlchemy
 ```
+
+Cuando se incorporen funcionalidades, el flujo será `routers → services → repositories → PostgreSQL`. Los routers reciben las solicitudes HTTP, los servicios aplican las reglas de negocio y los repositorios consultan o guardan datos. Por ahora, `GET /` solo comprueba el arranque y no necesita pasar por esas capas.
 
 ## Levantar el proyecto
 
@@ -98,3 +101,12 @@ ruff check .
    ```
 
 No generes una revisión inicial vacía: en esta etapa no hay tablas del dominio que migrar.
+
+## Criterios de aceptación de la entrega final
+
+- [ ] Cumplir el 100 % del checklist de la sección 3 del SRS: RNF-01 a RNF-08.
+- [ ] Cumplir los requisitos funcionales de la sección 4 del SRS.
+- [ ] Desde un clon limpio en una computadora ajena al equipo, crear `.env` a partir de `.env.example` y comprobar que `docker compose up -d --build` funciona. Verificar que `db` quede `healthy` y que `GET /` responda `200`. Una prueba en la computadora del equipo no reemplaza esta validación.
+- [ ] Entregar el repositorio con el código y las instrucciones de arranque, público o con acceso concedido a quien evalúa.
+
+Este checklist corresponde a la entrega final: el arranque de la infraestructura por sí solo no demuestra el cumplimiento de todos los requisitos.
