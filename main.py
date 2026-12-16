@@ -1,6 +1,30 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Request, status
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from slowapi import _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
+
+from routers.auth import limiter, router as auth_router
+from routers.usuario import router as usuario_router
 
 app = FastAPI(title="PsyGest")
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+app.include_router(auth_router)
+app.include_router(usuario_router)
+
+
+@app.exception_handler(RequestValidationError)
+async def manejar_error_validacion(request: Request, error: RequestValidationError) -> JSONResponse:
+    ruta = request.scope.get("route")
+    if getattr(ruta, "path", None) in ("/registro", "/login", "/usuarios/{usuario_id}/estado"):
+        # La respuesta por defecto puede incluir la entrada original, incluso contraseñas.
+        return JSONResponse(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            content={"detail": "Revisá los campos enviados."},
+        )
+    return await request_validation_exception_handler(request, error)
 
 
 @app.get("/")
