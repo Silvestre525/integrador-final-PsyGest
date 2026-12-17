@@ -1,177 +1,64 @@
-# PsyGest — Proyecto integrador
+# PsyGest2
 
-PsyGest es el proyecto integrador del Bootcamp de Backend con Python de Silicon Misiones. Ya cuenta con los modelos de datos y su migración inicial. La API ofrece un endpoint de comprobación (`GET /`), registro, login, consulta del perfil y gestión administrativa de cuentas profesionales.
+## 1. Descripción del proyecto
 
-Usamos Python 3.12, FastAPI, Uvicorn, Pydantic 2 y Pydantic Settings, SQLAlchemy 2.0 con Psycopg 3, PostgreSQL 17, Alembic, Ruff, Docker y Docker Compose. Las versiones de las dependencias directas de Python están fijadas en `requirements.txt`.
+PsyGest2 es una API REST para profesionales de psicología. Permite gestionar pacientes, historias clínicas, sesiones y turnos, con acceso según el rol de cada cuenta. Es el proyecto integrador del Bootcamp de Backend con Python de Silicon Misiones.
 
-## Estructura
+## 2. Tecnologías utilizadas
 
-```text
-routers/            Endpoints HTTP con APIRouter
-models/             Base declarativa y modelos SQLAlchemy
-schemas/            Esquemas de validación y respuesta con Pydantic
-services/           Reglas de negocio y coordinación de operaciones
-repositories/       Consultas y persistencia con SQLAlchemy
-alembic/versions/   Revisiones de la base de datos
-docs/               Documentación del proyecto
-main.py             Instancia FastAPI y futuro registro de routers
-config.py           Configuración desde el entorno o .env
-database.py         Engine y sesiones síncronas de SQLAlchemy
-```
+- Python 3.12, FastAPI, Uvicorn y Pydantic.
+- PostgreSQL 17, SQLAlchemy y Alembic.
+- Docker, Docker Compose y Ruff.
 
-Cuando se incorporen funcionalidades, el flujo será `routers → services → repositories → PostgreSQL`. Los routers reciben las solicitudes HTTP, los servicios aplican las reglas de negocio y los repositorios consultan o guardan datos. Por ahora, `GET /` solo comprueba el arranque y no necesita pasar por esas capas.
+## 3. Requisitos previos
 
-## Levantar el proyecto
+Docker en ejecución, Docker Compose y el puerto `8000` libre. No hace falta instalar Python ni PostgreSQL en el equipo para usar Compose.
 
-Requisitos: Docker en ejecución, Docker Compose v2 y el puerto `8000` libre. No hace falta instalar Python ni PostgreSQL en el equipo para usar Compose.
+## 4. Configuración del entorno
 
-Desde la raíz del repositorio:
+Desde la raíz del repositorio, si todavía no tenés un `.env`, copiá `.env.example` a `.env`. Si ya tenés uno, no lo sobrescribas: agregá solo las variables que falten.
 
-```bash
-cp .env.example .env
-```
+- Configurá `POSTGRES_DB`, `POSTGRES_USER` y `POSTGRES_PASSWORD`, y usá esos mismos datos en `DATABASE_URL`, con el driver `postgresql+psycopg` y el host `db:5432`. Si la contraseña contiene `$`, usá comillas simples en `POSTGRES_PASSWORD` para evitar que Compose la interpole. Codificá los caracteres reservados de la contraseña en `DATABASE_URL`.
+- Configurá `JWT_SECRET_KEY` con una clave aleatoria propia de al menos 32 caracteres. Las demás opciones de JWT y rate limiting tienen valores por defecto en `.env.example`.
 
-Editá `.env`: reemplazá la contraseña de ejemplo y mantené `DATABASE_URL` en sincronía con `POSTGRES_USER`, `POSTGRES_PASSWORD` y `POSTGRES_DB`. Dentro de Compose, el host es `db` y el puerto es `5432`.
+No subas `.env` a Git ni compartas sus secretos. Si ya existe una base inicializada, cambiar `POSTGRES_*` en `.env` no modifica las credenciales de PostgreSQL.
 
-- En `POSTGRES_PASSWORD`, conservá la contraseña original y usá comillas simples si contiene caracteres que Compose podría interpolar, como `$`. Las comillas no forman parte de la contraseña.
-- En `DATABASE_URL`, aplicá codificación porcentual a los caracteres reservados de la contraseña, no a la URL completa: por ejemplo, `$` se escribe `%24` y `@` se escribe `%40`.
+## 5. Comandos obligatorios de la consigna
 
-Ejemplo con credenciales ficticias (no las uses como credenciales reales):
-
-```dotenv
-POSTGRES_DB=psygest_demo
-POSTGRES_USER=psygest_demo
-POSTGRES_PASSWORD='demo$clave@local'
-DATABASE_URL=postgresql+psycopg://psygest_demo:demo%24clave%40local@db:5432/psygest_demo
-```
-
-Completá `JWT_SECRET_KEY` con una clave aleatoria propia antes de arrancar. Podés generarla con `python -c "import secrets; print(secrets.token_urlsafe(32))"` en cualquier equipo con Python, o ejecutar `docker run --rm python:3.12-slim python -c "import secrets; print(secrets.token_urlsafe(32))"` si solo tenés Docker. Guardá el resultado en `.env`. Si ya tenías un `.env` de la etapa anterior, agregá esta variable sin cambiar las credenciales de PostgreSQL.
-
-No subas `.env` a Git.
+**RNF-08 — Levantar el proyecto:**
 
 ```bash
-docker compose config --quiet
 docker compose up -d --build
-docker compose ps
 ```
 
-Compose espera a que PostgreSQL esté listo y ejecuta `alembic upgrade head` antes de iniciar Uvicorn. Si la migración falla, la API no arranca. Antes de abrir la API, buscá `Application startup complete` en `docker compose logs api`. `GET /` comprueba que la API responde, no que la base siga disponible.
+Inicia PostgreSQL, espera a que esté listo y ejecuta las migraciones de Alembic antes de levantar la API. Si la migración falla, la API no arranca.
 
-- API: <http://localhost:8000/>
-- Swagger: <http://localhost:8000/docs>
-- ReDoc: <http://localhost:8000/redoc>
+**RNF-07 — Verificación de código:**
 
 ```bash
-docker compose logs -f api db
-docker compose down
-```
-
-`down` conserva el volumen `pgdata`. Cambiar las variables `POSTGRES_*` no actualiza las credenciales de una base ya inicializada.
-
-## Roles iniciales y creación del administrador
-
-Alembic inserta `profesional` y `administrador` en una migración de datos posterior a la inicial. Compose aplica ambas al arrancar; fuera de Docker, ejecutá `alembic upgrade head`. No se crean usuarios automáticamente. Si alguno de esos roles tiene usuarios asociados, PostgreSQL impide revertir la migración de datos sin borrar ni cambiar esos usuarios.
-
-Para crear una cuenta administradora activa, con Compose en marcha:
-
-```bash
-docker compose exec api python -m scripts.crear_admin
-```
-
-Con el entorno virtual activo, PostgreSQL configurado y las migraciones aplicadas, ejecutá `python -m scripts.crear_admin`. Como `createsuperuser` en Django, este comando pide el email y la contraseña (dos veces y sin mostrarla). No convierte en administrador a un usuario existente.
-
-- `scripts/crear_admin.py` lee la entrada y abre y cierra la sesión de base de datos.
-- `services/usuario.py` normaliza el email a minúsculas, verifica que no exista, busca el rol y controla el commit o rollback. Como en `transaction.atomic()` de Django, la escritura se confirma como una unidad. SQLAlchemy inicia la transacción al consultar, incluso desde una dependencia; el service que escribe cierra esa transacción al terminar, sin abrir una segunda.
-- `repositories/rol.py` y `repositories/usuario.py` consultan o agregan objetos mediante SQLAlchemy; no hacen commits ni toman decisiones de negocio.
-- `security.py` genera y verifica hashes con `bcrypt`. Rechaza contraseñas vacías o de más de 72 bytes en UTF-8, sin truncarlas. `email-validator`, que ya se instalaba con `fastapi[standard]`, se declara como dependencia directa porque el service lo usa para validar el formato sin consultas DNS.
-
-## Registro, login y permisos
-
-1. En [Swagger](http://localhost:8000/docs), probá `POST /registro` enviando solo `email` y `password`. Devuelve `201` con el rol `profesional` y `activo: false`. Un email duplicado devuelve `409`; no se pueden enviar `rol`, `activo`, `id` ni `password_hash`.
-2. Para probar el login, primero creá un administrador con el comando anterior. En Swagger, pulsá **Authorize**, ingresá su email en `username` y su contraseña en `password`. Swagger usa el formulario de `POST /login` y agrega `Authorization: Bearer …` al probar `GET /usuarios/me`. Las cuentas inactivas no pueden iniciar sesión hasta que un administrador las active.
-3. `GET /usuarios/me` devuelve `id`, `email`, `activo` y `rol`. Los tokens incorrectos, vencidos o de cuentas desactivadas se rechazan con `401`.
-
-El token contiene `sub` (ID del usuario) y `exp` (vencimiento). PyJWT verifica la firma y la expiración; el estado activo y el rol se consultan en PostgreSQL en cada solicitud autenticada. No hay refresh tokens.
-
-| Variable | Valor por defecto / uso |
-| --- | --- |
-| `JWT_SECRET_KEY` | Obligatoria, sin valor por defecto. Generá una clave aleatoria de al menos 32 caracteres; cambiarla invalida los tokens emitidos. |
-| `JWT_ALGORITHM` | `HS256`, el único algoritmo admitido en esta etapa. |
-| `ACCESS_TOKEN_EXPIRE_MINUTES` | `30` minutos. |
-| `LOGIN_REQUESTS_PER_MINUTE` | `5` por IP. |
-| `REGISTRO_REQUESTS_PER_MINUTE` | `3` por IP. |
-
-SlowAPI aplica los límites por IP y ruta, y devuelve `429` al excederlos. Los contadores viven en memoria: se reinician con el proceso, no se comparten entre réplicas y pueden agrupar a usuarios detrás del mismo proxy. FastAPI valida el cuerpo o formulario antes del decorador: las solicitudes rechazadas en esa validación no consumen cuota. Para el despliegue actual se usa un solo proceso; si se agrega un proxy, hay que configurar explícitamente de qué proxy se confía la IP de origen.
-
-### Dependencias compartidas para proteger rutas
-
-Importá desde `routers.dependencias`: `get_current_user(token, db) -> Usuario` admite cualquier usuario activo; `require_admin(cuenta) -> Usuario` y `require_professional(cuenta) -> Usuario` exigen el rol correspondiente. FastAPI resuelve los argumentos: si falta autenticación se devuelve `401`; si el usuario está autenticado pero no tiene el rol requerido se devuelve `403`.
-
-```python
-from typing import Annotated
-
-from fastapi import Depends
-
-from models.usuario import Usuario
-from routers.dependencias import require_professional
-
-# Usar como parámetro en el endpoint que necesite al profesional autenticado.
-ProfesionalActual = Annotated[Usuario, Depends(require_professional)]
-```
-
-Si la ruta también usa `Depends(get_db)`, reutiliza la sesión de la solicitud. Para una escritura, el service es quien confirma o revierte la operación; una dependencia de lectura no debe hacer commits.
-
-## Gestión administrativa de usuarios
-
-Desde Swagger, usá **Authorize** con una cuenta administradora activa. Las dos rutas devuelven solo `id`, `email`, `activo` y `rol`:
-
-- `GET /usuarios`: lista únicamente profesionales activos e inactivos. Usá `?activo=true` o `?activo=false` para filtrar.
-- `PATCH /usuarios/{usuario_id}/estado`: enviá `{"activo": true}` para activar o `{"activo": false}` para desactivar. Solo acepta ese campo y un booleano JSON. Si repetís el mismo estado, responde `200` sin volver a escribir. Devuelve `404` si el usuario no existe y `403` si se intenta modificar una cuenta administradora.
-
-Sin autenticación se devuelve `401`; un profesional autenticado recibe `403`. Desactivar una cuenta no elimina sus datos ni modifica sus registros asociados: impide iniciar sesión y rechaza sus JWT existentes mientras esté inactiva.
-
-## Calidad de código
-
-```bash
-docker compose run --rm --no-deps -T api ruff check .
-```
-
-Ese comando analiza el código de la imagen: volvé a construirla después de hacer cambios. Para analizar directamente tus cambios con Python 3.12 instalado:
-
-```bash
-python3.12 -m venv .venv
-. .venv/bin/activate
-python -m pip install -r requirements.txt
 ruff check .
 ```
 
-## Migraciones al cambiar los modelos
+Si no tenés Ruff instalado localmente, el equivalente con el proyecto en marcha es:
 
-La migración inicial se aplica automáticamente al levantar Compose. Las decisiones de tipos y nulabilidad están en [docs/modelos.md](docs/modelos.md). Para cambios futuros:
+```bash
+docker compose exec api ruff check .
+```
 
-1. Creá los modelos a partir de `models.Base` e importá sus módulos en `models/__init__.py` para que Alembic los encuentre.
-2. Con Compose en marcha, reconstruí la imagen con los modelos nuevos. Generá la revisión montando la carpeta `alembic/` para que el archivo quede en el repositorio:
+## 6. Comandos adicionales de utilidad
 
-   ```bash
-   docker compose build api
-   docker compose run --rm -T --user "$(id -u):$(id -g)" -v "./alembic:/app/alembic" api alembic revision --autogenerate -m "descripcion"
-   ```
+Estos comandos no fueron exigidos expresamente por el profesor. Sirven para administrar y verificar el proyecto desde la raíz del repositorio.
 
-3. Revisá la revisión generada en `alembic/versions/` antes de aplicarla. Versionala en Git junto con los modelos. Para aplicarla manualmente o al reiniciar la API con la imagen actualizada:
+| Tarea | Comando |
+| --- | --- |
+| Crear un administrador de forma interactiva | `docker compose exec api python -m scripts.crear_admin` |
+| Consultar el estado de los contenedores | `docker compose ps` |
+| Consultar los logs de la API | `docker compose logs -f api` |
+| Verificar las migraciones | `docker compose exec api alembic check` |
+| Verificar las dependencias | `docker compose exec api pip check` |
+| Detener el proyecto conservando los datos de PostgreSQL | `docker compose down` |
 
-   ```bash
-   docker compose build api
-   docker compose run --rm -T api alembic upgrade head
-   # O reconstruí y levantá el proyecto para aplicarla durante el arranque:
-   docker compose up -d --build
-   ```
+## 7. Documentación de la API
 
-
-## Criterios de aceptación de la entrega final
-
-- [ ] Cumplir el 100 % del checklist de la sección 3 del SRS: RNF-01 a RNF-08.
-- [ ] Cumplir los requisitos funcionales de la sección 4 del SRS.
-- [ ] Desde un clon limpio en una computadora ajena al equipo, crear `.env` a partir de `.env.example` y comprobar que `docker compose up -d --build` funciona. Verificar que `db` quede `healthy` y que `GET /` responda `200`. Una prueba en la computadora del equipo no reemplaza esta validación.
-- [ ] Entregar el repositorio con el código y las instrucciones de arranque, público o con acceso concedido a quien evalúa.
-
-Este checklist corresponde a la entrega final: el arranque de la infraestructura por sí solo no demuestra el cumplimiento de todos los requisitos.
+- Swagger: <http://localhost:8000/docs>
+- ReDoc: <http://localhost:8000/redoc>
