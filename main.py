@@ -6,6 +6,10 @@ from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 
 from routers.auth import limiter, router as auth_router
+from routers.etiquetas import router as etiquetas_router
+from routers.historias_clinicas import router as historias_clinicas_router
+from routers.pacientes import router as pacientes_router
+from routers.sesiones import router as sesiones_router
 from routers.turno import router as turno_router
 from routers.usuario import router as usuario_router
 
@@ -15,6 +19,10 @@ app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 app.include_router(auth_router)
 app.include_router(usuario_router)
 app.include_router(turno_router)
+app.include_router(etiquetas_router)
+app.include_router(pacientes_router)
+app.include_router(historias_clinicas_router)
+app.include_router(sesiones_router)
 
 
 @app.exception_handler(RequestValidationError)
