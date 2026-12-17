@@ -1,6 +1,6 @@
 # PsyGest — Proyecto integrador
 
-PsyGest es el proyecto integrador del Bootcamp de Backend con Python de Silicon Misiones. Ya cuenta con los modelos de datos y su migración inicial. La API ofrece un endpoint de comprobación (`GET /`), registro, login, consulta del perfil y gestión administrativa de cuentas profesionales.
+PsyGest es el proyecto integrador del Bootcamp de Backend con Python de Silicon Misiones. Ya cuenta con los modelos de datos y su migración inicial. La API ofrece un endpoint de comprobación (`GET /`), registro, login, consulta del perfil, gestión administrativa de cuentas profesionales y gestión de turnos.
 
 Usamos Python 3.12, FastAPI, Uvicorn, Pydantic 2 y Pydantic Settings, SQLAlchemy 2.0 con Psycopg 3, PostgreSQL 17, Alembic, Ruff, Docker y Docker Compose. Las versiones de las dependencias directas de Python están fijadas en `requirements.txt`.
 
@@ -129,6 +129,30 @@ Desde Swagger, usá **Authorize** con una cuenta administradora activa. Las dos 
 - `PATCH /usuarios/{usuario_id}/estado`: enviá `{"activo": true}` para activar o `{"activo": false}` para desactivar. Solo acepta ese campo y un booleano JSON. Si repetís el mismo estado, responde `200` sin volver a escribir. Devuelve `404` si el usuario no existe y `403` si se intenta modificar una cuenta administradora.
 
 Sin autenticación se devuelve `401`; un profesional autenticado recibe `403`. Desactivar una cuenta no elimina sus datos ni modifica sus registros asociados: impide iniciar sesión y rechaza sus JWT existentes mientras esté inactiva.
+
+## Turnos
+
+Solo un profesional activo puede usar estas rutas. Cada turno pertenece al profesional responsable de su paciente; un turno o paciente ajeno responde `404`, igual que uno inexistente. Los administradores reciben `403`.
+
+| Método | Ruta | Operación |
+| --- | --- | --- |
+| `POST` | `/turnos` | Programa un turno para un paciente propio y activo (`201`). |
+| `GET` | `/turnos` | Lista los turnos propios de todos los estados, ordenados por fecha y hora. |
+| `GET` | `/turnos/{turno_id}` | Consulta un turno propio. |
+| `PATCH` | `/turnos/{turno_id}` | Cambia la fecha y/o duración de un turno programado; no cambia el paciente ni el estado. |
+| `PATCH` | `/turnos/{turno_id}/cancelar` | Cancela sin borrar el turno y sin pedir un cuerpo. Repetir la cancelación devuelve `200`. |
+
+En [Swagger](http://localhost:8000/docs), usá **Authorize** con un profesional activo y elegí el ID de un paciente activo que le pertenezca. Ejemplo ficticio de cuerpo para `POST /turnos`:
+
+```json
+{"paciente_id": 1, "fecha_hora": "2027-05-10T09:00:00", "duracion": 60}
+```
+
+El estado inicial es `programado`. Después podés probar `GET /turnos` y usar el ID devuelto para editarlo con, por ejemplo, `{"duracion": 45}`, o cancelarlo. Las fechas se envían en ISO 8601 con hora, sin `Z` ni desplazamientos horarios; PostgreSQL guarda la fecha y hora tal como se suministran, sin zona horaria. La duración se expresa en minutos.
+
+La disponibilidad se verifica sobre toda la agenda del profesional, incluso si un paciente fue desactivado después de programar su turno. Solo los turnos cancelados liberan el horario; terminar a las 10:00 y empezar otro a las 10:00 es válido. Si hay superposición se devuelve `409` sin guardar cambios. Los turnos realizados no se pueden modificar ni cancelar.
+
+Cada programación, modificación y cancelación bloquea la fila del profesional en PostgreSQL (`SELECT FOR UPDATE`). La comprobación y la escritura usan la misma transacción, de modo que otra escritura de esa agenda espera y luego ve el estado confirmado. Las escrituras directas en la base fuera de este flujo no pasan por esa validación.
 
 ## Calidad de código
 

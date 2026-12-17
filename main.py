@@ -6,6 +6,7 @@ from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 
 from routers.auth import limiter, router as auth_router
+from routers.turno import router as turno_router
 from routers.usuario import router as usuario_router
 
 app = FastAPI(title="PsyGest")
@@ -13,6 +14,7 @@ app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 app.include_router(auth_router)
 app.include_router(usuario_router)
+app.include_router(turno_router)
 
 
 @app.exception_handler(RequestValidationError)
