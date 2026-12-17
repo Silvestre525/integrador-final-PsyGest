@@ -21,6 +21,8 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:?Configura POSTGRES_DB en .env}
       POSTGRES_USER: ${POSTGRES_USER:?Configura POSTGRES_USER en .env}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Configura POSTGRES_PASSWORD en .env}
+    ports:
+      - "5433:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
