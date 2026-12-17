@@ -1,6 +1,8 @@
+from collections.abc import Awaitable, Callable
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi.routing import APIRoute
 from fastapi.security import OAuth2PasswordRequestForm
 from slowapi import Limiter
 from slowapi.util import get_remote_address
@@ -13,15 +15,39 @@ from routers.dependencias import error_autenticacion, get_current_user
 from schemas.usuario import RegistroUsuario, TokenAcceso, UsuarioPublico
 from services.usuario import EmailDuplicado, RolNoConfigurado, iniciar_sesion, registrar_profesional
 
-router = APIRouter(tags=["Autenticación"])
 limiter = Limiter(key_func=get_remote_address, storage_uri="memory://")
+Manejador = Callable[[Request], Awaitable[Response]]
+
+
+@limiter.limit(f"{settings.registro_requests_per_minute}/minute")
+async def _limitar_registro(request: Request, manejar: Manejador) -> Response:
+    return await manejar(request)
+
+
+@limiter.limit(f"{settings.login_requests_per_minute}/minute")
+async def _limitar_login(request: Request, manejar: Manejador) -> Response:
+    return await manejar(request)
+
+
+class RutaAuth(APIRoute):
+    def get_route_handler(self) -> Manejador:
+        manejar = super().get_route_handler()
+        limitar = {"/registro": _limitar_registro, "/login": _limitar_login}.get(self.path)
+        if "POST" not in self.methods or limitar is None:
+            return manejar
+
+        async def manejar_con_limite(request: Request) -> Response:
+            # El manejador original todavía no leyó ni validó el cuerpo.
+            return await limitar(request, manejar)
+
+        return manejar_con_limite
+
+
+router = APIRouter(tags=["Autenticación"], route_class=RutaAuth)
 
 
 @router.post("/registro", status_code=status.HTTP_201_CREATED, response_model=UsuarioPublico)
-@limiter.limit(f"{settings.registro_requests_per_minute}/minute")
-def registro(
-    request: Request, datos: RegistroUsuario, db: Annotated[Session, Depends(get_db)]
-) -> Usuario:
+def registro(datos: RegistroUsuario, db: Annotated[Session, Depends(get_db)]) -> Usuario:
     try:
         return registrar_profesional(db, datos.email, datos.password.get_secret_value())
     except EmailDuplicado as error:
@@ -39,9 +65,7 @@ def registro(
 
 
 @router.post("/login", response_model=TokenAcceso)
-@limiter.limit(f"{settings.login_requests_per_minute}/minute")
 def login(
-    request: Request,
     response: Response,
     formulario: Annotated[OAuth2PasswordRequestForm, Depends()],
     db: Annotated[Session, Depends(get_db)],

@@ -14,11 +14,14 @@ def _agenda(profesional_id: int) -> Select[tuple[Turno]]:
     )
 
 
-def buscar_paciente_propio(
+def bloquear_paciente_propio(
     db: Session, paciente_id: int, profesional_id: int
 ) -> Paciente | None:
-    consulta = select(Paciente).where(
-        Paciente.id == paciente_id, Paciente.usuario_id == profesional_id
+    consulta = (
+        select(Paciente)
+        .where(Paciente.id == paciente_id, Paciente.usuario_id == profesional_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
     )
     return db.scalar(consulta)
 

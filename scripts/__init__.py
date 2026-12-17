@@ -1,1 +1,1 @@
-"""Comandos de administración de PsyGest2."""
+"""Comandos de administración de PsyGest."""

@@ -62,7 +62,7 @@ def programar_turno(
     duracion: int,
 ) -> Turno:
     with _cambio_de_agenda(db, profesional_id):
-        paciente = repo.buscar_paciente_propio(db, paciente_id, profesional_id)
+        paciente = repo.bloquear_paciente_propio(db, paciente_id, profesional_id)
         if paciente is None:
             raise RecursoNoEncontrado("No se encontró el paciente.")
         if not paciente.activo:

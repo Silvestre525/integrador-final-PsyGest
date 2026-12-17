@@ -1,8 +1,8 @@
-# PsyGest2
+# PsyGest
 
 ## 1. Descripción del proyecto
 
-PsyGest2 es una API REST para profesionales de psicología. Permite gestionar pacientes, historias clínicas, sesiones y turnos, con acceso según el rol de cada cuenta. Es el proyecto integrador del Bootcamp de Backend con Python de Silicon Misiones.
+PsyGest es una API REST para profesionales de psicología. Permite gestionar pacientes, historias clínicas, sesiones, turnos y etiquetas, con acceso según el rol de cada cuenta. Es el proyecto integrador del Bootcamp de Backend con Python de Silicon Misiones.
 
 ## 2. Tecnologías utilizadas
 
