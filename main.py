@@ -13,7 +13,7 @@ from routers.sesiones import router as sesiones_router
 from routers.turno import router as turno_router
 from routers.usuario import router as usuario_router
 
-app = FastAPI(title="PsyGest")
+app = FastAPI(title="PsyGest2")
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 app.include_router(auth_router)
@@ -39,4 +39,4 @@ async def manejar_error_validacion(request: Request, error: RequestValidationErr
 
 @app.get("/")
 def read_root() -> dict[str, str]:
-    return {"mensaje": "La API de PsyGest está funcionando"}
+    return {"mensaje": "La API de PsyGest2 está funcionando"}
